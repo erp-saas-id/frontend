@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { invoicesQueryKeys } from '@/features/invoices/api';
 import {
   fetchDashboardInvoices,
   fetchDashboardProducts,
@@ -47,7 +48,7 @@ export function useDashboardProductsQuery(enabled: boolean) {
 
 export function useDashboardInvoicesQuery(enabled: boolean) {
   return useQuery({
-    queryKey: ['invoices', { page: 1, limit: 5 }],
+    queryKey: invoicesQueryKeys.list({ page: 1, limit: 5 }),
     queryFn: fetchDashboardInvoices,
     enabled,
   });

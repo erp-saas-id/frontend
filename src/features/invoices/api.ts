@@ -3,7 +3,8 @@ import type { CreateInvoiceDto, InvoiceDetail, InvoiceQueryParams } from './type
 
 export const invoicesQueryKeys = {
   all: ['invoices'] as const,
-  list: (params: InvoiceQueryParams) => ['invoices', params] as const,
+  lists: () => ['invoices', 'list'] as const,
+  list: (params: InvoiceQueryParams) => ['invoices', 'list', params] as const,
   detail: (id: string) => ['invoices', 'detail', id] as const,
 };
 

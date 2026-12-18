@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { filterNavigationByPermissions } from '@/components/layout/nav-config';
@@ -90,6 +90,62 @@ describe('Navigasi berbasis izin, dashboard multi-peran, dan skema auth', () => 
       expect(calledUrls).toContain('/api/v1/invoices?page=1&limit=5');
     });
     expect(calledUrls).not.toContain('/api/v1/reports/trial-balance');
+
+    const productLink = await screen.findByRole('link', { name: 'Lihat Produk' });
+    expect(productLink).toHaveAttribute('href', '/inventory/products');
+    expect(screen.queryByRole('link', { name: 'Kelola Produk' })).toBeNull();
+  });
+
+  it('menampilkan tautan Kelola Produk pada dasbor ketika peran memegang izin tulis produk', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === '/api/v1/auth/me') {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              id: 'u-owner',
+              name: 'Owner',
+              email: 'owner@acme.test',
+              isActive: true,
+              tenantId: 't-1',
+              tenantSlug: 'acme',
+              roles: ['Owner'],
+              permissions: [...ALL_PERMISSION_CODES],
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url === '/api/v1/reports/trial-balance') {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              accounts: [],
+              grandTotalDebit: 0,
+              grandTotalCredit: 0,
+              isBalanced: true,
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          success: true,
+          data: [],
+          meta: { page: 1, limit: 5, total: 0, totalPages: 0 },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    });
+
+    renderWithQueryClient(<DashboardOverview />);
+
+    const productLink = await screen.findByRole('link', { name: 'Kelola Produk' });
+    expect(productLink).toHaveAttribute('href', '/inventory/products');
+    expect(screen.queryByRole('link', { name: 'Lihat Produk' })).toBeNull();
   });
 
   it('memvalidasi registrasi tenant termasuk penolakan slug tercadang serta login', () => {

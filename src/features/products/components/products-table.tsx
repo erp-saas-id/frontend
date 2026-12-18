@@ -53,19 +53,14 @@ export function ProductsTable() {
     );
   }
 
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (!deleting) return;
-    try {
-      await deleteMutation.mutateAsync(deleting.id);
-      notify({ title: `Produk ${deleting.sku} dihapus`, tone: 'success' });
-      setDeleting(null);
-    } catch (error) {
-      notify({
-        title: 'Produk tidak dapat dihapus',
-        description: getApiErrorMessage(error),
-        tone: 'error',
-      });
-    }
+    deleteMutation.mutate(deleting.id, {
+      onSuccess: () => {
+        notify({ title: `Produk ${deleting.sku} dihapus`, tone: 'success' });
+        setDeleting(null);
+      },
+    });
   };
 
   const columns = buildProductColumns({
@@ -75,7 +70,10 @@ export function ProductsTable() {
       setEditing(item);
       setFormOpen(true);
     },
-    onDelete: setDeleting,
+    onDelete: (item) => {
+      deleteMutation.reset();
+      setDeleting(item);
+    },
   });
 
   return (
@@ -139,13 +137,17 @@ export function ProductsTable() {
       <ConfirmDialog
         open={Boolean(deleting)}
         onOpenChange={(open) => {
-          if (!open) setDeleting(null);
+          if (!open) {
+            deleteMutation.reset();
+            setDeleting(null);
+          }
         }}
         title={`Hapus produk ${deleting?.sku ?? ''}?`}
         description="Penghapusan ditolak apabila produk masih menyimpan stok positif atau riwayat transaksi."
         confirmLabel="Hapus Produk"
         isDanger
         isPending={deleteMutation.isPending}
+        errorMessage={deleteMutation.error ? getApiErrorMessage(deleteMutation.error) : null}
         onConfirm={handleDelete}
       />
     </div>

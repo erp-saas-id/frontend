@@ -35,7 +35,7 @@ export function useCreateInvoiceMutation() {
   return useMutation({
     mutationFn: (dto: CreateInvoiceDto) => createInvoice(dto),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: invoicesQueryKeys.all });
+      await queryClient.invalidateQueries({ queryKey: invoicesQueryKeys.lists() });
       await queryClient.invalidateQueries({ queryKey: warehousesQueryKeys.all });
       await queryClient.invalidateQueries({ queryKey: stockMovementsQueryKeys.all });
       await queryClient.invalidateQueries({ queryKey: productsQueryKeys.all });
@@ -50,7 +50,7 @@ export function useVoidInvoiceMutation() {
   return useMutation({
     mutationFn: (id: string) => voidInvoice(id),
     onSuccess: async (_, id) => {
-      await queryClient.invalidateQueries({ queryKey: invoicesQueryKeys.all });
+      await queryClient.invalidateQueries({ queryKey: invoicesQueryKeys.lists() });
       await queryClient.invalidateQueries({ queryKey: invoicesQueryKeys.detail(id) });
       await queryClient.invalidateQueries({ queryKey: warehousesQueryKeys.all });
       await queryClient.invalidateQueries({ queryKey: stockMovementsQueryKeys.all });
@@ -64,8 +64,9 @@ export function useDeleteInvoiceMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => deleteInvoice(id),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: invoicesQueryKeys.all });
+    onSuccess: async (_, id) => {
+      await queryClient.cancelQueries({ queryKey: invoicesQueryKeys.detail(id) });
+      await queryClient.invalidateQueries({ queryKey: invoicesQueryKeys.lists() });
     },
   });
 }
