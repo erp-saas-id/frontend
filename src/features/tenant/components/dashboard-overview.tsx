@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSessionQuery } from '@/features/auth/hooks';
 import { formatRupiah } from '@/lib/format/currency';
-import { hasAllPermissions } from '@/lib/permissions/catalog';
+import { hasAllPermissions, hasAnyPermission } from '@/lib/permissions/catalog';
 import {
   useDashboardInvoicesQuery,
   useDashboardProductsQuery,
@@ -21,6 +21,11 @@ export function DashboardOverview() {
 
   const canViewReport = hasAllPermissions(permissions, ['accounting:report:view']);
   const canViewProducts = hasAllPermissions(permissions, ['inventory:product:view']);
+  const canManageProducts = hasAnyPermission(permissions, [
+    'inventory:product:create',
+    'inventory:product:update',
+    'inventory:product:delete',
+  ]);
   const canViewInvoices = hasAllPermissions(permissions, ['accounting:invoice:view']);
 
   const trialBalance = useDashboardTrialBalanceQuery(canViewReport);
@@ -50,7 +55,9 @@ export function DashboardOverview() {
           ) : null}
           {canViewProducts ? (
             <Button asChild variant="secondary" size="sm">
-              <Link href="/inventory/products">Kelola Produk</Link>
+              <Link href="/inventory/products">
+                {canManageProducts ? 'Kelola Produk' : 'Lihat Produk'}
+              </Link>
             </Button>
           ) : null}
         </div>

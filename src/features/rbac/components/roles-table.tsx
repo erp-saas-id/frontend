@@ -44,21 +44,16 @@ export function RolesTable() {
     );
   }
 
-  const handleDeleteConfirm = async () => {
+  const handleDeleteConfirm = () => {
     if (!deletingRole) {
       return;
     }
-    try {
-      await deleteMutation.mutateAsync(deletingRole.id);
-      notify({ title: `Peran ${deletingRole.name} dihapus`, tone: 'success' });
-      setDeletingRole(null);
-    } catch (error) {
-      notify({
-        title: 'Gagal menghapus peran',
-        description: getApiErrorMessage(error),
-        tone: 'error',
-      });
-    }
+    deleteMutation.mutate(deletingRole.id, {
+      onSuccess: () => {
+        notify({ title: `Peran ${deletingRole.name} dihapus`, tone: 'success' });
+        setDeletingRole(null);
+      },
+    });
   };
 
   const columns: ColumnDef<RoleSummary, unknown>[] = [
@@ -119,7 +114,10 @@ export function RolesTable() {
                 variant="ghost"
                 size="icon"
                 aria-label={`Hapus peran ${item.name}`}
-                onClick={() => setDeletingRole(item)}
+                onClick={() => {
+                  deleteMutation.reset();
+                  setDeletingRole(item);
+                }}
               >
                 <Trash2 className="h-4 w-4 text-[var(--danger)]" aria-hidden="true" />
               </Button>
@@ -161,6 +159,7 @@ export function RolesTable() {
         open={Boolean(deletingRole)}
         onOpenChange={(open) => {
           if (!open) {
+            deleteMutation.reset();
             setDeletingRole(null);
           }
         }}
@@ -169,6 +168,7 @@ export function RolesTable() {
         confirmLabel="Hapus Peran"
         isDanger
         isPending={deleteMutation.isPending}
+        errorMessage={deleteMutation.error ? getApiErrorMessage(deleteMutation.error) : null}
         onConfirm={handleDeleteConfirm}
       />
     </div>

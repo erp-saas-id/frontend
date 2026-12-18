@@ -45,19 +45,14 @@ export function WarehousesTable() {
     );
   }
 
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (!deleting) return;
-    try {
-      await deleteMutation.mutateAsync(deleting.id);
-      notify({ title: `Gudang ${deleting.code} dihapus`, tone: 'success' });
-      setDeleting(null);
-    } catch (error) {
-      notify({
-        title: 'Gudang tidak dapat dihapus',
-        description: getApiErrorMessage(error),
-        tone: 'error',
-      });
-    }
+    deleteMutation.mutate(deleting.id, {
+      onSuccess: () => {
+        notify({ title: `Gudang ${deleting.code} dihapus`, tone: 'success' });
+        setDeleting(null);
+      },
+    });
   };
 
   const columns: ColumnDef<WarehouseItem, unknown>[] = [
@@ -118,7 +113,10 @@ export function WarehousesTable() {
                 variant="ghost"
                 size="icon"
                 aria-label={`Hapus gudang ${item.name}`}
-                onClick={() => setDeleting(item)}
+                onClick={() => {
+                  deleteMutation.reset();
+                  setDeleting(item);
+                }}
               >
                 <Trash2 className="h-4 w-4 text-[var(--danger)]" aria-hidden="true" />
               </Button>
@@ -158,13 +156,17 @@ export function WarehousesTable() {
       <ConfirmDialog
         open={Boolean(deleting)}
         onOpenChange={(open) => {
-          if (!open) setDeleting(null);
+          if (!open) {
+            deleteMutation.reset();
+            setDeleting(null);
+          }
         }}
         title={`Hapus gudang ${deleting?.code ?? ''}?`}
         description="Penghapusan gudang ditolak bila masih menyimpan stok positif atau riwayat mutasi."
         confirmLabel="Hapus Gudang"
         isDanger
         isPending={deleteMutation.isPending}
+        errorMessage={deleteMutation.error ? getApiErrorMessage(deleteMutation.error) : null}
         onConfirm={handleDelete}
       />
     </div>

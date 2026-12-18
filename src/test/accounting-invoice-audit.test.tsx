@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ToastProvider } from '@/components/providers/toast-context';
 import { AccountsTable } from '@/features/accounts/components/accounts-table';
 import { InvoiceDetailView } from '@/features/invoices/components/invoice-detail-view';
 import { buildCreateInvoicePayload, calculateInvoicePreview } from '@/features/invoices/utils';
@@ -9,14 +10,20 @@ import { TrialBalanceView } from '@/features/journals/components/trial-balance-v
 import type { ProductItem } from '@/features/products/types';
 import { ALL_PERMISSION_CODES } from '@/lib/permissions/catalog';
 
+const mockReplace = vi.fn();
+
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace: mockReplace }),
   useSearchParams: () => new URLSearchParams(),
 }));
 
 function renderWithQuery(ui: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return render(
+    <QueryClientProvider client={client}>
+      <ToastProvider>{ui}</ToastProvider>
+    </QueryClientProvider>,
+  );
 }
 
 const PROD_A: ProductItem = {
@@ -33,8 +40,8 @@ const PROD_A: ProductItem = {
 };
 const WH_A = '22222222-2222-4222-8222-222222222222';
 
-function mockMeFetch(handler: (url: string) => Response) {
-  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+function mockMeFetch(handler: (url: string, init?: RequestInit) => Response) {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input);
     if (url === '/api/v1/auth/me') {
       return new Response(
@@ -54,13 +61,14 @@ function mockMeFetch(handler: (url: string) => Response) {
         { status: 200, headers: { 'content-type': 'application/json' } },
       );
     }
-    return handler(url);
+    return handler(url, init);
   });
 }
 
 describe('Modul akuntansi COA, faktur multi-item, void, dan neraca saldo', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    mockReplace.mockReset();
   });
 
   it('menghitung pratinjau integer Rupiah dan mengosongkan invoiceNumber kosong pada payload', () => {
@@ -210,5 +218,128 @@ describe('Modul akuntansi COA, faktur multi-item, void, dan neraca saldo', () =>
       expect(screen.getByText('Seimbang')).toBeInTheDocument();
       expect(screen.getByText('Grand Total Debit:')).toBeInTheDocument();
     });
+  });
+
+  it('menghapus lunak faktur voided tanpa memicu refetch GET detail 404 setelah navigasi', async () => {
+    let detailGetCount = 0;
+    let deleteCount = 0;
+
+    mockMeFetch((url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url === '/api/v1/invoices/inv-void' && method === 'GET') {
+        detailGetCount += 1;
+        if (detailGetCount > 1) {
+          return new Response(
+            JSON.stringify({ success: false, message: 'Invoice tidak ditemukan.' }),
+            { status: 404, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              id: 'inv-void',
+              invoiceNumber: 'INV-VOID-1',
+              customerName: 'CV Mitra',
+              paymentMethod: 'cash',
+              status: 'voided',
+              totalAmount: 875_000,
+              notes: '',
+              issuedAt: '2026-12-19T00:00:00.000Z',
+              voidedAt: '2026-12-19T01:00:00.000Z',
+              createdBy: 'u-1',
+              createdAt: '2026-12-19T00:00:00.000Z',
+              updatedAt: '2026-12-19T01:00:00.000Z',
+              items: [],
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url === '/api/v1/invoices/inv-void' && method === 'DELETE') {
+        deleteCount += 1;
+        return new Response(JSON.stringify({ success: true, data: { deleted: true } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          success: true,
+          data: [],
+          meta: { page: 1, limit: 20, total: 0, totalPages: 0 },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    });
+
+    renderWithQuery(<InvoiceDetailView invoiceId="inv-void" />);
+
+    const triggerBtn = await screen.findByRole('button', { name: 'Hapus Faktur' });
+    fireEvent.click(triggerBtn);
+
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Hapus Faktur' }));
+
+    await waitFor(() => {
+      expect(deleteCount).toBe(1);
+      expect(mockReplace).toHaveBeenCalledWith('/sales/invoices');
+    });
+
+    await waitFor(() => {
+      expect(detailGetCount).toBe(1);
+      expect(screen.queryByText('Faktur penjualan tidak ditemukan.')).toBeNull();
+    });
+  });
+
+  it('menampilkan banner galat inline di dalam ConfirmDialog saat hapus faktur gagal 409', async () => {
+    mockMeFetch((url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url === '/api/v1/invoices/inv-void' && method === 'GET') {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              id: 'inv-void',
+              invoiceNumber: 'INV-VOID-2',
+              customerName: 'CV Mitra',
+              paymentMethod: 'cash',
+              status: 'voided',
+              totalAmount: 875_000,
+              notes: '',
+              issuedAt: '2026-12-19T00:00:00.000Z',
+              voidedAt: '2026-12-19T01:00:00.000Z',
+              createdBy: 'u-1',
+              createdAt: '2026-12-19T00:00:00.000Z',
+              updatedAt: '2026-12-19T01:00:00.000Z',
+              items: [],
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url === '/api/v1/invoices/inv-void' && method === 'DELETE') {
+        return new Response(
+          JSON.stringify({ success: false, message: 'Faktur tidak dapat dihapus saat ini.' }),
+          { status: 409, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return new Response(JSON.stringify({ success: true, data: {} }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+
+    renderWithQuery(<InvoiceDetailView invoiceId="inv-void" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Hapus Faktur' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Hapus Faktur' }));
+
+    await waitFor(() => {
+      const alertBanner = within(screen.getByRole('dialog')).getByRole('alert');
+      expect(alertBanner).toHaveTextContent('Faktur tidak dapat dihapus saat ini.');
+    });
+    expect(screen.queryByText('Gagal menghapus faktur')).toBeNull();
   });
 });

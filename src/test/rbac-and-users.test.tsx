@@ -1,18 +1,24 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ToastProvider } from '@/components/providers/toast-context';
 import { RolePermissionMatrix } from '@/features/rbac/components/role-permission-matrix';
 import type { PermissionItem } from '@/features/rbac/types';
 import { groupPermissionsByModule } from '@/features/rbac/utils';
 import { UserRolesDialog } from '@/features/users/components/user-roles-dialog';
+import { UsersTable } from '@/features/users/components/users-table';
 import { ALL_PERMISSION_CODES, OWNER_PROTECTED_RBAC_PERMISSIONS } from '@/lib/permissions/catalog';
 
 function renderWithQuery(ui: ReactNode) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return render(
+    <QueryClientProvider client={client}>
+      <ToastProvider>{ui}</ToastProvider>
+    </QueryClientProvider>,
+  );
 }
 
 const FULL_CATALOG: PermissionItem[] = ALL_PERMISSION_CODES.map((code, idx) => {
@@ -181,5 +187,95 @@ describe('Manajemen RBAC 38 izin dan proteksi Owner terakhir', () => {
         screen.getByText('Tidak dapat melepas role Owner aktif terakhir.'),
       ).toBeInTheDocument();
     });
+  });
+
+  it('menampilkan galat 409 inline di dalam ConfirmDialog saat menghapus Owner terakhir dan mereset galat saat dibuka ulang', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      if (url === '/api/v1/auth/me') {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              id: 'u-1',
+              name: 'Budi Santoso',
+              email: 'owner@nusantara-uji.id',
+              isActive: true,
+              tenantId: 't-1',
+              tenantSlug: 'nusantara-uji-01',
+              roles: ['Owner'],
+              permissions: [...ALL_PERMISSION_CODES],
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url.startsWith('/api/v1/users?')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: [
+              {
+                id: 'u-1',
+                name: 'Budi Santoso',
+                email: 'owner@nusantara-uji.id',
+                isActive: true,
+                roles: [{ id: 'role-owner', name: 'Owner', isSystem: true }],
+                createdAt: '2026-12-19T00:00:00.000Z',
+                updatedAt: '2026-12-19T00:00:00.000Z',
+              },
+            ],
+            meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url === '/api/v1/users/u-1' && method === 'DELETE') {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            message: 'Tidak dapat menghapus Owner terakhir pada tenant.',
+            errors: null,
+            timestamp: '2026-12-19T00:00:00.000Z',
+            path: url,
+          }),
+          { status: 409, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          success: true,
+          data: [],
+          meta: { page: 1, limit: 50, total: 0, totalPages: 0 },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    });
+
+    renderWithQuery(<UsersTable />);
+
+    const deleteTrigger = await screen.findByRole('button', {
+      name: 'Hapus pengguna Budi Santoso',
+    });
+    fireEvent.click(deleteTrigger);
+
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Hapus Pengguna' }));
+
+    await waitFor(() => {
+      const alertBanner = within(screen.getByRole('dialog')).getByRole('alert');
+      expect(alertBanner).toHaveTextContent('Tidak dapat menghapus Owner terakhir pada tenant.');
+    });
+    expect(screen.queryByText('Gagal menghapus pengguna')).toBeNull();
+
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Batal' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hapus pengguna Budi Santoso' }));
+    const reopenedDialog = await screen.findByRole('dialog');
+    expect(within(reopenedDialog).queryByRole('alert')).toBeNull();
   });
 });

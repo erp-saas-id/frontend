@@ -54,19 +54,14 @@ export function AccountsTable() {
     );
   }
 
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (!deleting) return;
-    try {
-      await deleteMutation.mutateAsync(deleting.id);
-      notify({ title: `Akun ${deleting.code} dihapus`, tone: 'success' });
-      setDeleting(null);
-    } catch (error) {
-      notify({
-        title: 'Gagal menghapus akun COA',
-        description: getApiErrorMessage(error),
-        tone: 'error',
-      });
-    }
+    deleteMutation.mutate(deleting.id, {
+      onSuccess: () => {
+        notify({ title: `Akun ${deleting.code} dihapus`, tone: 'success' });
+        setDeleting(null);
+      },
+    });
   };
 
   const columns = buildAccountColumns({
@@ -76,7 +71,10 @@ export function AccountsTable() {
       setEditing(item);
       setFormOpen(true);
     },
-    onDelete: setDeleting,
+    onDelete: (item) => {
+      deleteMutation.reset();
+      setDeleting(item);
+    },
   });
 
   return (
@@ -140,13 +138,17 @@ export function AccountsTable() {
       <ConfirmDialog
         open={Boolean(deleting)}
         onOpenChange={(open) => {
-          if (!open) setDeleting(null);
+          if (!open) {
+            deleteMutation.reset();
+            setDeleting(null);
+          }
         }}
         title={`Hapus akun ${deleting?.code ?? ''}?`}
         description="Penghapusan akun yang sudah dipakai dalam baris jurnal ditolak oleh sistem."
         confirmLabel="Hapus Akun"
         isDanger
         isPending={deleteMutation.isPending}
+        errorMessage={deleteMutation.error ? getApiErrorMessage(deleteMutation.error) : null}
         onConfirm={handleDelete}
       />
     </div>

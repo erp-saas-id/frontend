@@ -1,9 +1,10 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Ban, BookOpen, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ConfirmDialog } from '@/components/feedback/confirm-dialog';
 import { useToast } from '@/components/providers/toast-context';
 import { Alert } from '@/components/ui/alert';
@@ -13,12 +14,14 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useSessionQuery } from '@/features/auth/hooks';
 import { getApiErrorMessage } from '@/lib/api/form-errors';
 import { hasAllPermissions } from '@/lib/permissions/catalog';
+import { invoicesQueryKeys } from '../api';
 import { useDeleteInvoiceMutation, useInvoiceDetailQuery, useVoidInvoiceMutation } from '../hooks';
 import { INVOICE_STATUS_LABELS, PAYMENT_METHOD_LABELS } from '../utils';
 import { InvoiceDetailItemsCard } from './invoice-detail-items-card';
 
 export function InvoiceDetailView({ invoiceId }: { invoiceId: string }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { notify } = useToast();
   const { data: me } = useSessionQuery();
   const perms = me?.permissions ?? [];
@@ -27,12 +30,19 @@ export function InvoiceDetailView({ invoiceId }: { invoiceId: string }) {
   const canVoid = hasAllPermissions(perms, ['accounting:invoice:void']);
   const canViewJournal = hasAllPermissions(perms, ['accounting:journal:view']);
 
-  const detailQuery = useInvoiceDetailQuery(invoiceId, canView);
+  const [isDeleted, setIsDeleted] = useState(false);
+  const detailQuery = useInvoiceDetailQuery(invoiceId, canView && !isDeleted);
   const voidMutation = useVoidInvoiceMutation();
   const deleteMutation = useDeleteInvoiceMutation();
 
   const [confirmVoid, setConfirmVoid] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    if (isDeleted) {
+      queryClient.removeQueries({ queryKey: invoicesQueryKeys.detail(invoiceId) });
+    }
+  }, [isDeleted, invoiceId, queryClient]);
 
   if (!canView) {
     return (
@@ -42,37 +52,29 @@ export function InvoiceDetailView({ invoiceId }: { invoiceId: string }) {
       </Alert>
     );
   }
-  if (detailQuery.isLoading) return <Skeleton className="h-72 w-full" />;
+  if (detailQuery.isLoading || isDeleted) return <Skeleton className="h-72 w-full" />;
   if (!detailQuery.data) return <Alert tone="error">Faktur penjualan tidak ditemukan.</Alert>;
 
   const inv = detailQuery.data;
 
-  const handleVoid = async () => {
-    try {
-      await voidMutation.mutateAsync(inv.id);
-      notify({ title: `Faktur ${inv.invoiceNumber} dibatalkan (void)`, tone: 'success' });
-      setConfirmVoid(false);
-    } catch (error) {
-      notify({
-        title: 'Gagal membatalkan faktur',
-        description: getApiErrorMessage(error),
-        tone: 'error',
-      });
-    }
+  const handleVoid = () => {
+    voidMutation.mutate(inv.id, {
+      onSuccess: () => {
+        notify({ title: `Faktur ${inv.invoiceNumber} dibatalkan (void)`, tone: 'success' });
+        setConfirmVoid(false);
+      },
+    });
   };
 
-  const handleDelete = async () => {
-    try {
-      await deleteMutation.mutateAsync(inv.id);
-      notify({ title: `Faktur ${inv.invoiceNumber} dihapus`, tone: 'success' });
-      router.replace('/sales/invoices');
-    } catch (error) {
-      notify({
-        title: 'Gagal menghapus faktur',
-        description: getApiErrorMessage(error),
-        tone: 'error',
-      });
-    }
+  const handleDelete = () => {
+    deleteMutation.mutate(inv.id, {
+      onSuccess: () => {
+        setIsDeleted(true);
+        setConfirmDelete(false);
+        notify({ title: `Faktur ${inv.invoiceNumber} dihapus`, tone: 'success' });
+        router.replace('/sales/invoices');
+      },
+    });
   };
 
   return (
@@ -109,13 +111,27 @@ export function InvoiceDetailView({ invoiceId }: { invoiceId: string }) {
             </Button>
           ) : null}
           {canVoid && inv.status === 'issued' ? (
-            <Button variant="danger" size="sm" onClick={() => setConfirmVoid(true)}>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => {
+                voidMutation.reset();
+                setConfirmVoid(true);
+              }}
+            >
               <Ban className="h-3.5 w-3.5" aria-hidden="true" />
               Batalkan Faktur (Void)
             </Button>
           ) : null}
           {canVoid && inv.status === 'voided' ? (
-            <Button variant="danger" size="sm" onClick={() => setConfirmDelete(true)}>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => {
+                deleteMutation.reset();
+                setConfirmDelete(true);
+              }}
+            >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               Hapus Faktur
             </Button>
@@ -131,22 +147,30 @@ export function InvoiceDetailView({ invoiceId }: { invoiceId: string }) {
 
       <ConfirmDialog
         open={confirmVoid}
-        onOpenChange={setConfirmVoid}
+        onOpenChange={(open) => {
+          if (!open) voidMutation.reset();
+          setConfirmVoid(open);
+        }}
         title={`Batalkan faktur ${inv.invoiceNumber}?`}
         description="Aksi void mengembalikan stok ke gudang dan membuat jurnal pembalik double-entry secara atomik."
         confirmLabel="Ya, Batalkan Faktur"
         isDanger
         isPending={voidMutation.isPending}
+        errorMessage={voidMutation.error ? getApiErrorMessage(voidMutation.error) : null}
         onConfirm={handleVoid}
       />
       <ConfirmDialog
         open={confirmDelete}
-        onOpenChange={setConfirmDelete}
+        onOpenChange={(open) => {
+          if (!open) deleteMutation.reset();
+          setConfirmDelete(open);
+        }}
         title={`Hapus faktur ${inv.invoiceNumber}?`}
         description="Faktur yang sudah berstatus voided akan dihapus lunak dari daftar aktif."
         confirmLabel="Hapus Faktur"
         isDanger
         isPending={deleteMutation.isPending}
+        errorMessage={deleteMutation.error ? getApiErrorMessage(deleteMutation.error) : null}
         onConfirm={handleDelete}
       />
     </div>

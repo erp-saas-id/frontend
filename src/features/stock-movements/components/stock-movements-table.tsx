@@ -64,26 +64,24 @@ export function StockMovementsTable() {
     (warehousesQuery.data?.items ?? []).map((w) => [w.id, `${w.code} · ${w.name}`]),
   );
 
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (!deleting) return;
-    try {
-      await deleteMutation.mutateAsync(deleting.id);
-      notify({ title: 'Mutasi manual dibatalkan dan stok dikembalikan', tone: 'success' });
-      setDeleting(null);
-    } catch (error) {
-      notify({
-        title: 'Gagal menghapus mutasi',
-        description: getApiErrorMessage(error),
-        tone: 'error',
-      });
-    }
+    deleteMutation.mutate(deleting.id, {
+      onSuccess: () => {
+        notify({ title: 'Mutasi manual dibatalkan dan stok dikembalikan', tone: 'success' });
+        setDeleting(null);
+      },
+    });
   };
 
   const columns = buildStockMovementColumns({
     productLabels,
     warehouseLabels,
     canAdjust,
-    onDelete: setDeleting,
+    onDelete: (item) => {
+      deleteMutation.reset();
+      setDeleting(item);
+    },
   });
 
   return (
@@ -152,13 +150,17 @@ export function StockMovementsTable() {
       <ConfirmDialog
         open={Boolean(deleting)}
         onOpenChange={(open) => {
-          if (!open) setDeleting(null);
+          if (!open) {
+            deleteMutation.reset();
+            setDeleting(null);
+          }
         }}
         title="Hapus mutasi stok manual?"
         description="Sistem akan membalik kuantitas stok gudang secara atomik sepanjang tidak menghasilkan saldo negatif."
         confirmLabel="Hapus Mutasi"
         isDanger
         isPending={deleteMutation.isPending}
+        errorMessage={deleteMutation.error ? getApiErrorMessage(deleteMutation.error) : null}
         onConfirm={handleDelete}
       />
     </div>

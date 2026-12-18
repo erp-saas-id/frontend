@@ -51,19 +51,19 @@ export function UsersTable() {
     );
   }
 
-  const handleDelete = async () => {
+  const updateDeletingUser = (user: UserItem | null) => {
+    deleteMutation.reset();
+    setDeletingUser(user);
+  };
+
+  const handleDelete = () => {
     if (!deletingUser) return;
-    try {
-      await deleteMutation.mutateAsync(deletingUser.id);
-      notify({ title: `Pengguna ${deletingUser.name} dihapus`, tone: 'success' });
-      setDeletingUser(null);
-    } catch (error) {
-      notify({
-        title: 'Gagal menghapus pengguna',
-        description: getApiErrorMessage(error),
-        tone: 'error',
-      });
-    }
+    deleteMutation.mutate(deletingUser.id, {
+      onSuccess: () => {
+        notify({ title: `Pengguna ${deletingUser.name} dihapus`, tone: 'success' });
+        setDeletingUser(null);
+      },
+    });
   };
 
   const columns: ColumnDef<UserItem, unknown>[] = [
@@ -133,7 +133,7 @@ export function UsersTable() {
                 variant="ghost"
                 size="icon"
                 aria-label={`Hapus pengguna ${item.name}`}
-                onClick={() => setDeletingUser(item)}
+                onClick={() => updateDeletingUser(item)}
               >
                 <Trash2 className="h-4 w-4 text-[var(--danger)]" aria-hidden="true" />
               </Button>
@@ -185,13 +185,14 @@ export function UsersTable() {
       <ConfirmDialog
         open={Boolean(deletingUser)}
         onOpenChange={(open) => {
-          if (!open) setDeletingUser(null);
+          if (!open) updateDeletingUser(null);
         }}
         title={`Hapus pengguna ${deletingUser?.name ?? ''}?`}
         description="Penghapusan Owner aktif terakhir akan ditolak sistem untuk menjaga kendali organisasi."
         confirmLabel="Hapus Pengguna"
         isDanger
         isPending={deleteMutation.isPending}
+        errorMessage={deleteMutation.error ? getApiErrorMessage(deleteMutation.error) : null}
         onConfirm={handleDelete}
       />
     </div>

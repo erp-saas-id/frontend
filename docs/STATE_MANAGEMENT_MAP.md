@@ -22,7 +22,7 @@ Seluruh kunci kueri tersentralisasi di masing-masing modul API pada `src/feature
 | Stok Gudang | `['warehouses', 'stocks', warehouseId, { page, limit }]` | `GET /api/v1/warehouses/{warehouseId}/stocks` |
 | Mutasi Stok | `['stock-movements', params]` | `GET /api/v1/stock-movements` |
 | Bagan Akun (COA) | `['accounts', params]` | `GET /api/v1/accounts` |
-| Daftar Faktur | `['invoices', params]` | `GET /api/v1/invoices` |
+| Daftar Faktur | `['invoices', 'list', params]` | `GET /api/v1/invoices` |
 | Rincian Faktur | `['invoices', 'detail', invoiceId]` | `GET /api/v1/invoices/{id}` |
 | Daftar Jurnal | `['journals', 'list', params]` | `GET /api/v1/journal-entries` |
 | Rincian Jurnal | `['journals', 'detail', entryId]` | `GET /api/v1/journal-entries/{id}` |
@@ -44,8 +44,8 @@ Kueri ringkasan pada dasbor mengaktifkan parameter `enabled: hasAllPermissions(.
 | Mutasi Pengguna & Peran Pengguna | `['users']` dan `['auth', 'me']` |
 | Mutasi Produk / Gudang / COA | Namespace domain masing-masing (`['products']`, `['warehouses']`, `['accounts']`) |
 | Mutasi Stok (`POST` atau `DELETE`) | `['stock-movements']`, `['warehouses']`, dan `['products']` |
-| Penerbitan & Pembatalan (`void`) Faktur Penjualan | `['invoices']`, `['warehouses']`, `['stock-movements']`, `['products']`, `['journals']`, dan `['reports', 'trial-balance']` |
-| Hapus Lunak Faktur (`voided`) | `['invoices']` |
+| Penerbitan & Pembatalan (`void`) Faktur Penjualan | `['invoices', 'list']` (ditambah `['invoices', 'detail', id]` khusus `void`), `['warehouses']`, `['stock-movements']`, `['products']`, `['journals']`, dan `['reports', 'trial-balance']` |
+| Hapus Lunak Faktur (`voided`) | `cancelQueries(['invoices', 'detail', id])`, `invalidateQueries(['invoices', 'list'])`, dan `removeQueries(['invoices', 'detail', id])` setelah kueri rincian nonaktif |
 
 ---
 

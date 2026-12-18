@@ -1,5 +1,6 @@
 'use client';
 
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -19,6 +20,7 @@ export interface ConfirmDialogProps {
   cancelLabel?: string;
   isDanger?: boolean;
   isPending?: boolean;
+  errorMessage?: string | null;
   onConfirm: () => void;
 }
 
@@ -31,6 +33,7 @@ export function ConfirmDialog({
   cancelLabel = 'Batal',
   isDanger = false,
   isPending = false,
+  errorMessage,
   onConfirm,
 }: ConfirmDialogProps) {
   return (
@@ -40,6 +43,7 @@ export function ConfirmDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
+        {errorMessage ? <Alert tone="error">{errorMessage}</Alert> : null}
         <DialogFooter>
           <Button variant="secondary" disabled={isPending} onClick={() => onOpenChange(false)}>
             {cancelLabel}
