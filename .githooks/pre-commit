@@ -3,6 +3,11 @@ set -eu
 LC_ALL=C
 export LC_ALL
 
+if [ -n "${HOME:-}" ] && [ -d "$HOME/.bun/bin" ]; then
+    PATH="$HOME/.bun/bin:$PATH"
+    export PATH
+fi
+
 branch=$(git symbolic-ref --short HEAD 2>/dev/null || true)
 if [ -z "$branch" ]; then
     echo "Commit pada kondisi detached HEAD ditolak. Buat branch kerja terlebih dahulu." >&2
@@ -38,3 +43,9 @@ case "$slug" in
         exit 1
         ;;
 esac
+
+if [ -f package.json ] && command -v bun >/dev/null 2>&1; then
+    if [ -d node_modules ]; then
+        bun run check
+    fi
+fi

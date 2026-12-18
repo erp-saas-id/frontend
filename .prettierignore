@@ -1,6 +1,0 @@
-# Build & Dependencies
-node_modules/
-.next/
-out/
-build/
-coverage/

@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg-canvas: #f6f6f2;
+  --bg-surface: #ffffff;
+  --bg-subtle: #eeede7;
+  --text-primary: #141917;
+  --text-secondary: #47524d;
+  --text-muted: #5c6762;
+  --border-hairline: #d9d8d0;
+  --border-strong: #b7b6ac;
+  --accent: #0f6246;
+  --accent-hover: #0b4c36;
+  --accent-foreground: #ffffff;
+  --accent-subtle: #e7f3ed;
+  --accent-text: #0c523a;
+  --danger: #b42318;
+  --danger-foreground: #ffffff;
+  --danger-subtle: #fef3f2;
+  --danger-border: #f3c1bc;
+  --warning: #8f4b02;
+  --warning-subtle: #fef6e6;
+  --warning-border: #efd29c;
+  --success: #0f6246;
+  --success-subtle: #e7f3ed;
+  --success-border: #b8dcc9;
+}
+
+.dark {
+  --bg-canvas: #111513;
+  --bg-surface: #181d1b;
+  --bg-subtle: #212824;
+  --text-primary: #f2f3ef;
+  --text-secondary: #bcc4bf;
+  --text-muted: #96a09a;
+  --border-hairline: #2d3631;
+  --border-strong: #414e47;
+  --accent: #38b884;
+  --accent-hover: #4ac895;
+  --accent-foreground: #071d14;
+  --accent-subtle: #143225;
+  --accent-text: #6cd8ab;
+  --danger: #e2554c;
+  --danger-foreground: #ffffff;
+  --danger-subtle: #351918;
+  --danger-border: #6e312e;
+  --warning: #eab308;
+  --warning-subtle: #33270d;
+  --warning-border: #694f19;
+  --success: #38b884;
+  --success-subtle: #143225;
+  --success-border: #255b43;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    min-height: 100vh;
+    caret-color: var(--accent);
+  }
+
+  ::selection {
+    background-color: var(--accent-subtle);
+    color: var(--text-primary);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  table,
+  [data-numeric="true"] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  * {
+    border-color: var(--border-hairline);
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+}
+
+.font-mono-code {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:root *,
+  html:root *::before,
+  html:root *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+    scroll-behavior: auto;
+  }
+}

@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
 
+if [ -n "${HOME:-}" ] && [ -d "$HOME/.bun/bin" ]; then
+    PATH="$HOME/.bun/bin:$PATH"
+    export PATH
+fi
+
 while read -r local_ref local_sha remote_ref remote_sha; do
     case "$remote_ref" in
         refs/heads/main|refs/heads/master)
@@ -9,3 +14,9 @@ while read -r local_ref local_sha remote_ref remote_sha; do
             ;;
     esac
 done
+
+if [ -f package.json ] && [ -d node_modules ] && command -v bun >/dev/null 2>&1; then
+    bun run check
+    bun run typecheck
+    bun run test
+fi
